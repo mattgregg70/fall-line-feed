@@ -20,7 +20,7 @@ jobs:
           mkdir -p prev raw out
           if git fetch --depth 1 origin feed; then git archive FETCH_HEAD | tar -x -C prev; fi
       - name: Gather
-        run: python refresh.py names raw prev/raw
+        run: python -u refresh.py names raw prev/raw
       - name: Check and split
         run: python publish.py raw out
       - name: Publish as one commit, so the history does not grow

@@ -22,15 +22,20 @@ RS={
 'bigsky':dict(tz='America/Denver',top=(45.2785,-111.4500),base=(45.2850,-111.4020),sn='590:MT:SNTL'),
 }
 _TL=threading.local()
+DEAD={}   # resort sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
 def get(u,raw=False):
+    host=urllib.parse.urlsplit(u).hostname or '';wx=host.endswith(('.gov','.gc.ca','met.no'))
     for i in range(3):
+        if DEAD.get(host,0)>1: raise TimeoutError('no answer from '+host)
+        t=time.time()
         try:
-            d=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'*/*'}),timeout=60).read()
+            d=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'*/*'}),timeout=60 if wx else 20).read()
             if raw: return d
             d=d.decode('utf8','ignore')
             if getattr(_TL,'p',None) is not None: _TL.p.append(d)
             return d
         except Exception as e:
+            if not wx and time.time()-t>18: DEAD[host]=DEAD.get(host,0)+1
             if getattr(e,'code',0) in(401,403,404) or i==2: raise
             time.sleep(3*(i+1))
 def J(u): return json.loads(get(u))
@@ -1184,6 +1189,7 @@ def packs(od,pd,now,A,RAW,F,feeds,RP):
     print('weather packs | %d of %d areas, %d with lift or trail status, %d with trails'%(len(out),len(Z),sum(bool(o['status']['src']) for o in out.values()),sum(bool(o['status']['groups']) for o in out.values())),err)
     print('    not read this time:',', '.join('%s (%s)'%(k,str(v)[:50]) for k,v in RP.items() if isinstance(v,Exception)) or 'none')
 def main(td,od,pd=None):
+    import faulthandler;faulthandler.dump_traceback_later(480,repeat=True)   # a stuck run says where
     os.makedirs(od,exist_ok=True);now=dt.datetime.now(dt.timezone.utc)
     for k,r in RS.items():
         if not os.path.exists(f'{td}/{k}/trails.json'): print(k,'| skipped: no trails.json');continue

@@ -1,0 +1,184 @@
+{
+ "about": "Resort sites whose terms of use rule out reading them with a program, or publishing what they say, without permission. Checked 2027-01-01. refresh.py reads none of them. Remove an area once its resort gives permission in writing.",
+ "no_automated_reading": [
+  {
+   "who": "Boyne Resorts",
+   "terms": "https://www.bigskyresort.com/policies/terms-and-conditions",
+   "areas": [
+    "bigsky",
+    "brighton",
+    "cypress",
+    "snoqualmie",
+    "loon",
+    "sundayriver",
+    "sugarloaf",
+    "boyne"
+   ]
+  },
+  {
+   "who": "Alterra Mountain Company",
+   "terms": "https://www.alterramtnco.com/terms-of-use",
+   "areas": [
+    "winterpark",
+    "schweitzer",
+    "deervalley",
+    "solitude",
+    "crystalwa",
+    "palisades",
+    "mammoth",
+    "june",
+    "snowsummit",
+    "steamboat",
+    "abasin",
+    "sugarbush",
+    "stratton",
+    "snowshoe",
+    "tremblant",
+    "bluemtn"
+   ]
+  },
+  {
+   "who": "Mountain Capital Partners",
+   "terms": "https://www.purgatory.ski/website-terms-of-use",
+   "areas": [
+    "purgatory",
+    "snowbowlaz",
+    "brianhead",
+    "nordicvalley",
+    "willamette"
+   ]
+  },
+  {
+   "who": "POWDR",
+   "terms": "https://www.powdr.com/terms/",
+   "areas": [
+    "eldora",
+    "copper",
+    "snowbird",
+    "bachelor"
+   ]
+  },
+  {
+   "who": "Killington",
+   "terms": "https://killington.com/terms-of-use",
+   "areas": [
+    "killington"
+   ]
+  },
+  {
+   "who": "Cali Pass",
+   "terms": "https://www.thecalipass.com/termsandprivacy",
+   "areas": [
+    "dodgeridge",
+    "bearvalley"
+   ]
+  },
+  {
+   "who": "Alta",
+   "terms": "https://alta.com/mountain-policy",
+   "areas": [
+    "alta"
+   ]
+  },
+  {
+   "who": "Bridger Bowl",
+   "terms": "https://bridgerbowl.com/terms-of-use",
+   "areas": [
+    "bridger"
+   ]
+  },
+  {
+   "who": "Mt. Norquay",
+   "terms": "https://banffnorquay.com/terms-conditions",
+   "areas": [
+    "norquay"
+   ]
+  },
+  {
+   "who": "Taos Ski Valley",
+   "terms": "https://www.skitaos.com/terms",
+   "areas": [
+    "taos"
+   ]
+  },
+  {
+   "who": "Sierra-at-Tahoe",
+   "terms": "https://sierraattahoe.com/terms-and-conditions",
+   "areas": [
+    "sierra"
+   ]
+  },
+  {
+   "who": "Le Massif",
+   "terms": "https://www.lemassif.com/en/terms-and-conditions",
+   "areas": [
+    "massif"
+   ]
+  }
+ ],
+ "no_republishing": [
+  {
+   "who": "Vail Resorts",
+   "terms": "https://www.vail.com/policies.aspx",
+   "areas": [
+    "vail",
+    "beavercreek",
+    "breckenridge",
+    "keystone",
+    "crestedbutte",
+    "parkcity",
+    "heavenly",
+    "northstar",
+    "kirkwood",
+    "stevens",
+    "whistler",
+    "stowe",
+    "okemo",
+    "mountsnow",
+    "wildcat",
+    "attitash",
+    "hunter"
+   ]
+  },
+  {
+   "who": "Resorts of the Canadian Rockies",
+   "terms": "https://skircr.com/legal/privacy-policy",
+   "areas": [
+    "fernie",
+    "kimberley",
+    "kickinghorse",
+    "nakiska",
+    "saintanne",
+    "stoneham"
+   ]
+  },
+  {
+   "who": "Jackson Hole",
+   "terms": "https://www.jacksonhole.com/terms-and-conditions",
+   "areas": [
+    "jackson"
+   ]
+  },
+  {
+   "who": "Red Lodge Mountain",
+   "terms": "https://www.redlodgemountain.com/terms-conditions",
+   "areas": [
+    "redlodge"
+   ]
+  },
+  {
+   "who": "Sugar Bowl",
+   "terms": "https://www.sugarbowl.com/terms",
+   "areas": [
+    "sugarbowl"
+   ]
+  },
+  {
+   "who": "Powder Mountain",
+   "terms": "https://powdermountain.com/terms",
+   "areas": [
+    "powdermt"
+   ]
+  }
+ ]
+}

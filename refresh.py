@@ -22,6 +22,8 @@ RS={
 'bigsky':dict(tz='America/Denver',top=(45.2785,-111.4500),base=(45.2850,-111.4020),sn='590:MT:SNTL'),
 }
 _TL=threading.local()
+# areas whose resort's terms rule out reading or republishing its site: {id: note for the reader}. They keep their weather-service figures.
+CLOSED={k:'This resort’s terms do not allow its report to be read here. Check its own page.' for g,L in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'closed_sites.json'))).items() if g!='about' for x in L for k in x['areas']}
 DEAD={}   # resort sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
 def get(u,raw=False):
     host=urllib.parse.urlsplit(u).hostname or '';wx=host.endswith(('.gov','.gc.ca','met.no'))
@@ -956,6 +958,7 @@ def names():
 def reports():
     """lift, trail and snow reports of the other areas, eight at a time: {id: (lifts, trails, snow) or the error}"""
     N=names();K=[i for i in SRC if i in N];return dict(zip(K,pool(lambda i:report(i,N),K,8)))
+for _k in CLOSED: SRC.pop(_k,None);SNOWPAGE.pop(_k,None)
 ONLY=[k for k in SNOWPAGE if k not in SRC]
 def est(o,r):   # x24 and x7: weather-service estimates, only where the resort gives no figure
     v=o['i'][:7];e={}
@@ -966,6 +969,10 @@ def finder(od,pd,now):
     A=[dict(zip(('id','cc','lat','lon','base','top','grid','sn','feed','tz','pk'),x)) for x in json.loads(AR)];err=[];P={}
     try: P=json.load(open(f'{pd}/finder.json'))
     except Exception: pass
+    for a in A:
+        if a['id'] in CLOSED:   # nor keep what was read before
+            a['feed']=None
+            for x in('h','r'): (P.get('areas',{}).get(a['id']) or {}).pop(x,None)
     day=now.astimezone(ZoneInfo('America/Boise')).date();d0=dt.datetime(day.year,day.month,day.day,12,tzinfo=dt.timezone.utc);t0=d0.timestamp();US=[a for a in A if a['cc']=='US' and a['id']!='alyeska'];CA=[a for a in A if a not in US]
     I={a['id']:[None]*12 for a in A};X={a['id']:dict(t=[None]*6,w=[None]*6) for a in A};pi=P.get('areas',{}) if P.get('day')==day.isoformat() else {}
     # what fell, United States: National Snowfall Analysis, observed, 4 km cells
@@ -1156,7 +1163,7 @@ def packs(od,pd,now,A,RAW,F,feeds,RP):
             if r.get('n24') is None and r.get('n7') is None and v[6] is not None: r=dict({x:r[x] for x in('top','mid') if x in r},est=1,n24=v[6],n48=round(v[6]+(v[5] or 0),1),n72=round(v[6]+(v[5] or 0)+(v[4] or 0),1),n7=round(sum(x or 0 for x in v[:7]),1))
             if r and not r.get('est'): r.update(est(f,r))
             if f.get('sd') is not None: r['sd']=f['sd']
-            o=dict(id=k,at=now.isoformat(timespec='seconds'),tz=a['tz'],day=day.date().isoformat(),t0=int(t0),wx=dict(top=top,base=base),report=r,status=dict(src=None,lifts={},groups={},note=''))
+            o=dict(id=k,at=now.isoformat(timespec='seconds'),tz=a['tz'],day=day.date().isoformat(),t0=int(t0),wx=dict(top=top,base=base),report=r,status=dict(src=None,url=PAGE.get(k),lifts={},groups={},note=CLOSED.get(k,'')))
             if a['sn'] in H: o['hist']=H[a['sn']]
             src=url=note='';L=Y=None;v=RP.get(k)
             if k in feeds and k in NM:   # resorts whose public snow feed also lists lifts and trails
@@ -1172,7 +1179,7 @@ def packs(od,pd,now,A,RAW,F,feeds,RP):
                     if j: q=[Y[b] for b in j];Q[str(i)]=[roll(q),int(any(z[2] for z in q))]+([str(q[0][3])[:32]] if q[0][3] not in(None,'','Nordic','Parks') else [])
                 LS={str(i):[L[j[0]][1],hrs(L[j[0]][2])] for i,j in enumerate(ml) if j}
                 if any(x[0]!='unknown' for x in list(Q.values())+list(LS.values())): o['status']=dict(src=src,url=url,at=o['at'],lifts=LS,groups=Q,note=note,counts=dict(trails=len(Y),open=sum(y[1]=='open' for y in Y),groomed=sum(bool(y[2]) for y in Y),lifts=len(L),liftsOpen=sum(l[1]=='open' for l in L)),unmatched=sorted(set(un))[:40])
-            if not o['status']['src'] and p and p.get('day')==o['day'] and (p.get('status') or {}).get('src'): o['status']=p['status']   # a later miss never costs today's earlier report
+            if not o['status']['src'] and k not in CLOSED and p and p.get('day')==o['day'] and (p.get('status') or {}).get('src'): o['status']=p['status']   # a later miss never costs today's earlier report
             if p:   # wind and sky of the past days, for the snow model
                 try:
                     pw=p['wx']['top'];past={int(a_):b_ for a_,b_ in p.get('past',{}).items()}
@@ -1195,6 +1202,7 @@ def main(td,od,pd=None):
         if not os.path.exists(f'{td}/{k}/trails.json'): print(k,'| skipped: no trails.json');continue
         N=json.load(open(f'{td}/{k}/trails.json'));z=ZoneInfo(r['tz']);day=now.astimezone(z).replace(hour=0,minute=0,second=0,microsecond=0);t0=day.timestamp();o=dict(id=k,at=now.isoformat(timespec='seconds'),tz=r['tz'],day=day.date().isoformat(),t0=int(t0));err=[]
         try:
+            if k in CLOSED: raise PermissionError('not read, by its terms')
             s=globals()[k]();mg,pks,mt=mtrails(N['groups'],s['trails'],k);ml,ul=match([l['n'] for l in N['lifts']],s['lifts'],lnorm,True)
             tr=s['trails'];G={}
             for i,j in enumerate(mg):
@@ -1210,7 +1218,7 @@ def main(td,od,pd=None):
                     if q['day']==o['day']: o['report'].update({x:q['report'][x] for x in('top','mid') if q['report'].get(x) is not None})
                 except Exception: pass
         except Exception as e:
-            err.append('status: %s'%e);o['status']=dict(src=None,url={'brundage':'https://brundage.com/'}.get(k),lifts={},groups={},note='The resort site did not allow an automated read.' if getattr(e,'code',0)==403 else 'Status could not be read this time.')
+            err.append('status: %s'%e);o['status']=dict(src=None,url={'brundage':'https://brundage.com/'}.get(k),lifts={},groups={},note=CLOSED[k] if k in CLOSED else 'The resort site did not allow an automated read.' if getattr(e,'code',0)==403 else 'Status could not be read this time.')
         for nm,ll in(('top',r['top']),('base',r['base'])):
             try: o.setdefault('wx',{})[nm]=weather(ll,t0,96)
             except Exception as e: err.append('weather %s: %s'%(nm,e))

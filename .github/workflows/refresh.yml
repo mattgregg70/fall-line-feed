@@ -1,0 +1,33 @@
+name: Refresh conditions
+on:
+  schedule:            # 5:47 AM, 9:47 AM and 1:47 PM in Boise during ski season
+    - cron: '47 12,16,20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: refresh
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install pypdf==5.1.0
+      - name: Fetch what the last run saved
+        run: |
+          mkdir -p prev raw out
+          if git fetch --depth 1 origin feed; then git archive FETCH_HEAD | tar -x -C prev; fi
+      - name: Gather
+        run: python refresh.py names raw prev/raw
+      - name: Check and split
+        run: python publish.py raw out
+      - name: Publish as one commit, so the history does not grow
+        run: |
+          cp -r raw out/raw && cd out
+          git init -q -b feed
+          git config user.name "fall-line-feed"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "Conditions $(date -u +'%Y-%m-%d %H:%M') UTC"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feed

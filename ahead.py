@@ -33,3 +33,7 @@ def snow(S, d, least=18):
 def skiing(v, d, least=1):
     """The highest figure during lift hours, which start about two hours into a day."""
     v = [x for x in v[d * 24 + 2:d * 24 + 10] if x is not None]; return max(v) if len(v) >= least else None
+
+def keep(now, before, shift):
+    """Seven past mornings, with blanks filled from an earlier run that ended `shift` days before."""
+    return [x if x is not None or shift < 0 or i + shift > 6 or i + shift >= len(before) else before[i + shift] for i, x in enumerate(now)]

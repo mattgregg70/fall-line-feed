@@ -25,7 +25,7 @@ RS={
 'bigsky':dict(tz='America/Denver',top=(45.2785,-111.4500),base=(45.2850,-111.4020),sn='590:MT:SNTL'),
 }
 _TL=threading.local()
-DEAD=Quiet()   # resort sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
+DEAD=Quiet()   # sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
 def get(u,raw=False):
     host=urllib.parse.urlsplit(u).hostname or '';wx=host.endswith(('.gov','.gc.ca','met.no'))
     for i in range(3):

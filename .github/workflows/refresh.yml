@@ -23,7 +23,12 @@ jobs:
         run: python -u refresh.py names raw prev/raw
       - name: Check and split
         run: python publish.py raw out
+      - name: Keep a trial run's result; only main publishes
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with: { name: trial, path: out, retention-days: 3 }
       - name: Publish as one commit, so the history does not grow
+        if: github.ref == 'refs/heads/main'
         run: |
           cp -r raw out/raw && cd out
           git init -q -b feed

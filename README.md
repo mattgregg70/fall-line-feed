@@ -4,7 +4,7 @@ Ski conditions for the Fall Line app, gathered three times a day for about 160 s
 
 The `feed` branch holds two files:
 
-- `weather.json`: hourly forecasts, snowfall estimates and snow gauges from public weather services (National Weather Service, NOAA National Snowfall Analysis, MET Norway, Environment Canada, USDA SNOTEL).
+- `weather.json`: hourly forecasts, snowfall estimates and snow gauges from public weather services (National Weather Service, NOAA National Snowfall Analysis, MET Norway, Environment Canada, USDA SNOTEL). The snow forecast covers the next seven mornings. National Weather Service amounts come first. They stop after three to five days, and MET Norway carries on from there.
 - `status.json`: lifts, trails, grooming and snow figures that resorts publish on their own pages. A source that refuses automated reading is skipped.
 
 Each carries a version (`v`) and the time it was gathered (`at`). `refresh.py` gathers, `publish.py` checks and splits. A gathering that mostly failed is not published.

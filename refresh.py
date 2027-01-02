@@ -7,6 +7,8 @@ usage: refresh.py TRAILS_DIR OUT_DIR [PREV_DIR]
   PREV_DIR/<id>.json            earlier documents; their past forecast hours are kept as history
   OUT_DIR/finder.json           one document for every ski area in the finder (live/finder)
 Reads only pages and feeds the resorts publish openly. A source that refuses is reported, never worked around."""
+import ahead
+from ahead import DAYS,MORNINGS,frac,ratio
 import threading
 import sys,os,re,unicodedata,json,html,time,subprocess,difflib,datetime as dt,urllib.request,urllib.parse
 from zoneinfo import ZoneInfo
@@ -438,7 +440,6 @@ def pool(f,a,n=5):
         try: return f(x)
         except Exception as e: return e
     with c.ThreadPoolExecutor(n) as p: return list(p.map(g,a))
-frac=lambda t:max(0,min(1,(2.5-t)/2.5));ratio=lambda t:max(8,min(16,10-.6*t))   # snow share of precipitation, and inches of snow per inch of water
 # ---- lift, trail and snow reports of the areas without a page of their own above.
 # SRC: id -> (reader, address, ...). Only pages and feeds each resort publishes openly; one that refuses is left out, never worked around.
 def _v(site,lt='lift-and-terrain-status',sn='snow-and-weather-report'): return ('vail','https://www.%s.com/the-mountain/mountain-conditions/%s.aspx'%(site,lt),'https://www.%s.com/the-mountain/mountain-conditions/%s.aspx'%(site,sn))
@@ -967,7 +968,7 @@ def finder(od,pd,now):
     try: P=json.load(open(f'{pd}/finder.json'))
     except Exception: pass
     day=now.astimezone(ZoneInfo('America/Boise')).date();d0=dt.datetime(day.year,day.month,day.day,12,tzinfo=dt.timezone.utc);t0=d0.timestamp();US=[a for a in A if a['cc']=='US' and a['id']!='alyeska'];CA=[a for a in A if a not in US]
-    I={a['id']:[None]*12 for a in A};X={a['id']:dict(t=[None]*6,w=[None]*6) for a in A};pi=P.get('areas',{}) if P.get('day')==day.isoformat() else {}
+    I={a['id']:[None]*(7+MORNINGS) for a in A};X={a['id']:dict(t=[None]*DAYS,w=[None]*DAYS) for a in A};pi=P.get('areas',{}) if P.get('day')==day.isoformat() else {}
     # what fell, United States: National Snowfall Analysis, observed, 4 km cells
     R={a['id']:(int((55-a['lat'])/.04),int((a['lon']+126)/.04)) for a in US};asof=None
     def snow(i):
@@ -1003,35 +1004,32 @@ def finder(od,pd,now):
         T=TT[CA.index(a)];T=T if isinstance(T,dict) else {};s=[T[x] for x in((day-dt.timedelta(days=i+1)).isoformat(),(day-dt.timedelta(days=i)).isoformat()) if x in T];t=sum(s)/len(s)-6.5*max(0,(a['top']-a['base'])*.6)/1000 if s else -5
         I[a['id']][6-i]=v/25.4*frac(t)*ratio(t)
     if bad: err.append('Canadian precipitation analysis: %d of %d reads failed'%(bad,len(Q)))
-    # what is coming: National Weather Service in the United States, MET Norway in Canada
-    RAW={}
+    # what is coming: National Weather Service in the United States as far as it goes, MET Norway after that and in Canada
+    RAW={};short=[]
     def fc(a):
-        up=a['base']+(a['top']-a['base'])*.75;n=144;S=[0.0]*n
-        if a['grid']:
-            g=J('https://api.weather.gov/gridpoints/'+a['grid'])['properties'];RAW[a['id']]=g;dz=-6.5*(up-g['elevation']['value'])/1000;S=[v or 0 for v in series(g['snowfallAmount'],t0,n,lambda v:v/25.4,True)];T=[None if v is None else v+dz for v in series(g['temperature'],t0,n)];G=series(g['windGust'],t0,n,lambda v:v/1.609)
-        else:
-            T=[None]*n;G=[None]*n
-            RAW[a['id']]=J('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=%.3f&lon=%.3f&altitude=%d'%(a['lat'],a['lon'],up))['properties']['timeseries']
-            for x in RAW[a['id']]:
-                k=round((dt.datetime.fromisoformat(x['time'].replace('Z','+00:00')).timestamp()-t0)/3600);d=x['data'];h=1 if 'next_1_hours' in d else 6;q=d.get('next_%d_hours'%h)
-                if not q: continue
-                i=d['instant']['details'];t=i['air_temperature']
-                for j in range(k,k+h):
-                    if 0<=j<n: S[j]=q['details'].get('precipitation_amount',0)/h/25.4*frac(t)*ratio(t);T[j]=t;G[j]=i['wind_speed_of_gust']*2.237 if 'wind_speed_of_gust' in i else None   # valley-scale wind says little about a ridge, so no gust means no wind figure
-        return S,T,G
+        up=a['base']+(a['top']-a['base'])*.75;n=DAYS*24;far=lambda:J('https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=%.3f&lon=%.3f&altitude=%d'%(a['lat'],a['lon'],up))['properties']['timeseries']
+        if not a['grid']: RAW[a['id']]=far();return ahead.met(RAW[a['id']],t0,n)
+        g=J('https://api.weather.gov/gridpoints/'+a['grid'])['properties'];RAW[a['id']]=g;dz=-6.5*(up-g['elevation']['value'])/1000
+        S=series(g['snowfallAmount'],t0,n,lambda v:v/25.4,True);T=[None if v is None else v+dz for v in series(g['temperature'],t0,n)];G=series(g['windGust'],t0,n,lambda v:v/1.609)
+        try: M=ahead.met(far(),t0,n)
+        except Exception as e: short.append(a['id']);M=([None]*n,[None]*n,[None]*n)   # the nearer days still stand
+        return ahead.join(S,M[0]),[v if v is not None else w for v,w in zip(T,M[1])],G
     F=pool(fc,A,6);bad=[];el=max(0,min(24,int((now.timestamp()-t0)//3600)))
     for a,f in zip(A,F):
         k=a['id'];x=X[k]
         if isinstance(f,Exception): bad.append(k);continue
         S,T,G=f;pe=(pi.get(k) or {}).get('e')
         if pe:   # hours already gone keep the last forecast made for them
-            for j in range(el): S[j]=max(S[j],pe[j])
-        x['e']=[round(v,2) for v in S[:24]]
-        for d in range(6):
-            if d<6: I[k][7+d:8+d]=[sum(S[d*24:d*24+24])] if 7+d<12 else I[k][12:]
-            m=[v for v in T[d*24+2:d*24+10] if v is not None];g=[v for v in G[d*24+2:d*24+10] if v is not None];p=(pi.get(k) or {})
-            x['t'][d]=round(max(m)*1.8+32) if m else (p.get('t') or [None]*6)[d];x['w'][d]=round(max(g)) if g else (p.get('w') or [None]*6)[d]
+            for j in range(el): S[j]=max(S[j] or 0,pe[j])
+        for j in range(el): S[j]=S[j] or 0
+        x['e']=[round(v or 0,2) for v in S[:24]]
+        p=pi.get(k) or {};was=lambda f,d:(p.get(f) or [])[d:d+1]
+        for d in range(MORNINGS): I[k][7+d]=ahead.snow(S,d)
+        for d in range(DAYS):
+            m=ahead.skiing(T,d);g=ahead.skiing(G,d)
+            x['t'][d]=round(m*1.8+32) if m is not None else next(iter(was('t',d)),None);x['w'][d]=round(g) if g else next(iter(was('w',d)),None)
     if bad: err.append('no forecast: '+', '.join(bad))
+    if short: err.append('no longer forecast: '+', '.join(short))
     # measured snow on the ground at the nearest SNOTEL station
     dep={}
     try:

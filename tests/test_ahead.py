@@ -1,6 +1,7 @@
 import datetime as dt, json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import ahead, publish
+from quiet import Quiet
 T0 = dt.datetime(2027, 1, 4, 12, tzinfo=dt.timezone.utc).timestamp()
 
 def row(h, step, mm, t=-5, gust=None):
@@ -21,6 +22,12 @@ class Ahead(unittest.TestCase):
         self.assertEqual(ahead.snow([.5] * 24 + [1] * 18 + [None] * 6, 1), 18); self.assertIsNone(ahead.snow([1] * 17 + [None] * 7, 0)); self.assertEqual(ahead.snow([0] * 24, 0), 0); self.assertIsNone(ahead.snow([1] * 24, 3))
     def test_ski_hours(self):
         v = [99] * 2 + list(range(8)) + [99] * 14; self.assertEqual(ahead.skiing(v, 0), 7); self.assertIsNone(ahead.skiing(v, 1)); self.assertEqual(ahead.skiing([-9] * 24, 0), -9)
+    def test_blank_mornings_come_from_the_last_run_on_their_own_day(self):
+        was = [1, 2, 3, 4, 5, 6, 7, 99]
+        self.assertEqual(ahead.keep([None, 9, None, None, None, None, None], was, 1), [2, 9, 4, 5, 6, 7, None])
+        self.assertEqual(ahead.keep([None] * 7, was, 0), was[:7]); self.assertEqual(ahead.keep([None] * 7, [], 0), [None] * 7); self.assertEqual(ahead.keep([None] * 7, was, 9), [None] * 7); self.assertEqual(ahead.keep([0] * 7, was, 0), [0] * 7)
+    def test_a_silent_site_is_dropped_and_one_answer_clears_it(self):
+        q = Quiet(); [q.missed('a') for _ in range(3)]; self.assertFalse(q.gave_up('a', 4)); self.assertTrue(q.gave_up('a', 2)); q.answered('a'); self.assertFalse(q.gave_up('a', 2)); self.assertFalse(q.gave_up('b', 1))
     def test_monday_reaches_sunday(self):
         self.assertGreaterEqual(ahead.DAYS, 7); self.assertGreaterEqual(ahead.MORNINGS, 7)
     def test_the_published_week_does_not_repeat_the_forecast(self):

@@ -8,6 +8,7 @@ usage: refresh.py TRAILS_DIR OUT_DIR [PREV_DIR]
   OUT_DIR/finder.json           one document for every ski area in the finder (live/finder)
 Reads only pages and feeds the resorts publish openly. A source that refuses is reported, never worked around."""
 import ahead
+from quiet import Quiet
 from ahead import DAYS,MORNINGS,frac,ratio
 import threading
 import sys,os,re,unicodedata,json,html,time,subprocess,difflib,datetime as dt,urllib.request,urllib.parse
@@ -24,20 +25,20 @@ RS={
 'bigsky':dict(tz='America/Denver',top=(45.2785,-111.4500),base=(45.2850,-111.4020),sn='590:MT:SNTL'),
 }
 _TL=threading.local()
-DEAD={}   # resort sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
+DEAD=Quiet()   # resort sites that did not answer in time; asked no more in this run, so a few silent ones cannot hold up the rest
 def get(u,raw=False):
     host=urllib.parse.urlsplit(u).hostname or '';wx=host.endswith(('.gov','.gc.ca','met.no'))
     for i in range(3):
-        if DEAD.get(host,0)>1: raise TimeoutError('no answer from '+host)
+        if DEAD.gave_up(host,4 if wx else 2): raise TimeoutError('no answer from '+host)
         t=time.time()
         try:
-            d=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'*/*'}),timeout=60 if wx else 20).read()
+            d=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'*/*'}),timeout=60 if wx else 20).read();DEAD.answered(host)
             if raw: return d
             d=d.decode('utf8','ignore')
             if getattr(_TL,'p',None) is not None: _TL.p.append(d)
             return d
         except Exception as e:
-            if not wx and time.time()-t>18: DEAD[host]=DEAD.get(host,0)+1
+            if time.time()-t>18: DEAD.missed(host)
             if getattr(e,'code',0) in(401,403,404) or i==2: raise
             time.sleep(3*(i+1))
 def J(u): return json.loads(get(u))
@@ -1004,6 +1005,11 @@ def finder(od,pd,now):
         T=TT[CA.index(a)];T=T if isinstance(T,dict) else {};s=[T[x] for x in((day-dt.timedelta(days=i+1)).isoformat(),(day-dt.timedelta(days=i)).isoformat()) if x in T];t=sum(s)/len(s)-6.5*max(0,(a['top']-a['base'])*.6)/1000 if s else -5
         I[a['id']][6-i]=v/25.4*frac(t)*ratio(t)
     if bad: err.append('Canadian precipitation analysis: %d of %d reads failed'%(bad,len(Q)))
+    # a source that did not answer leaves its mornings blank; the figures from the last run stand in, day for day
+    try: back=(day-dt.date.fromisoformat(P['day'])).days
+    except Exception: back=None
+    if back is not None:
+        for a in A: k=a['id'];I[k][:7]=ahead.keep(I[k][:7],(P['areas'].get(k) or {}).get('raw') or [],back)
     # what is coming: National Weather Service in the United States as far as it goes, MET Norway after that and in Canada
     RAW={};short=[]
     def fc(a):

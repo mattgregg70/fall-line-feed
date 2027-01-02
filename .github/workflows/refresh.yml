@@ -1,7 +1,7 @@
 name: Refresh conditions
 on:
-  schedule:            # 5:47 AM, 9:47 AM and 1:47 PM in Boise during ski season
-    - cron: '47 12,16,20 * * *'
+  schedule:            # 5:47 AM, 9:47 AM, 1:47 PM and 6:47 PM in Boise during ski season
+    - cron: '47 1,12,16,20 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,7 +22,7 @@ jobs:
       - name: Gather
         run: python -u refresh.py names raw prev/raw
       - name: Check and split
-        run: python publish.py raw out
+        run: python publish.py raw out prev
       - name: Publish as one commit, so the history does not grow. Only main writes the live feed; any other branch writes to "trial"
         env:
           TO: ${{ github.ref == 'refs/heads/main' && 'feed' || 'trial' }}

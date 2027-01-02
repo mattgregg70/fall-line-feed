@@ -33,7 +33,7 @@ def split(raw):
     fw, fs = {}, {}
     for k, f in F['areas'].items():
         if 'raw' not in f: f = {**f, 'raw': [x if i in f.get('g', []) else None for i, x in enumerate(f['i'][:7])]}
-        fw[k] = {x: f[x] for x in ('t', 'w', 'sd') if f.get(x) is not None}; fw[k]['i'] = f['raw'] + f['i'][7:]
+        fw[k] = {x: f[x] for x in ('t', 'w', 'sd') if f.get(x) is not None}; fw[k]['i'] = f['raw'][:7] + f['i'][7:]
         o = dict(i=f['i'], g=f.get('g', []));
         if f.get('r'): o['r'] = f['r']
         fs[k] = o

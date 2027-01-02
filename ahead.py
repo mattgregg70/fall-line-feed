@@ -1,7 +1,7 @@
 """The days ahead in the finder: joins the two forecasts and turns their hours into ski days.
 
-The National Weather Service gives snow amounts for about three days at some offices and five at others, and no
-amount at all after that. Reading that gap as no snow would be wrong, so MET Norway's forecast carries on from there."""
+The National Weather Service gives snow amounts for about a week at most western offices and three and a half days at
+most eastern ones, and no amount at all after that. Reading that gap as no snow would be wrong, so MET Norway's forecast carries on from there."""
 import datetime as dt
 DAYS = 8      # ski days with a temperature and wind figure, today first
 MORNINGS = 7  # mornings with a snow forecast, tomorrow first

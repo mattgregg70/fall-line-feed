@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Turn what refresh.py gathered into the two files the app reads.
 
-usage: publish.py RAW_DIR OUT_DIR
+usage: publish.py RAW_DIR OUT_DIR [PREVIOUS_OUT_DIR]
   OUT_DIR/weather.json   weather-service figures only: hourly forecast, snow estimates, snow gauges
-  OUT_DIR/status.json    what resorts report: lifts, trails, grooming and their own snow figures
+  OUT_DIR/status.json    what resorts report: lifts, trails, grooming and their own snow figures,
+                         and what was open on recent days
 The two stand alone, so the app can work without the resort file. Bump V only with an app that reads the new shape."""
 import datetime as dt, glob, json, os, sys
+import seen
 V = 1
 
 def load(p):
@@ -46,8 +48,18 @@ def check(w, s, least=100):
     if n < least or m < least: raise SystemExit(f'Not published: weather for {n} areas and a snow forecast for {m}')
     return n, m
 
-def main(raw, out):
-    w, s = split(raw); n, m = check(w, s); os.makedirs(out, exist_ok=True)
+def remember(s, w, prev):
+    """What was open on recent days, carried on from the last files. An area missing from this run keeps its days."""
+    try: old = load(f'{prev}/status.json').get('seen') or {}
+    except (OSError, ValueError, AttributeError) as e: old = {}; print('No earlier days to carry on:', e)
+    for k, a in s['areas'].items():
+        try: d = seen.add(old.get(k), k, a['status'], s['at'], w['areas'][k]['tz'])
+        except Exception as e: print('recent days', k, repr(e)); continue
+        if d: old[k] = d
+    return old
+
+def main(raw, out, prev=None):
+    w, s = split(raw); n, m = check(w, s); s['seen'] = remember(s, w, prev); os.makedirs(out, exist_ok=True)
     for name, d in (('weather', w), ('status', s)):
         with open(f'{out}/{name}.tmp', 'w') as f: json.dump(d, f, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
         os.replace(f'{out}/{name}.tmp', f'{out}/{name}.json')

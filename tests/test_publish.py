@@ -18,5 +18,11 @@ class Publish(unittest.TestCase):
             raw(d, 5)
             with self.assertRaises(SystemExit): publish.main(d, o)
             self.assertEqual(os.listdir(o), [])
+    def test_recent_days_carry_on_from_run_to_run(self):
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as o, tempfile.TemporaryDirectory() as o2:
+            raw(d, 100); F = json.load(open(f'{d}/finder.json')); F['at'] = '2027-01-01T20:47:00+00:00'; json.dump(F, open(f'{d}/finder.json', 'w'))
+            json.dump(dict(seen=dict(a0=[dict(d='2026-12-31', l='c')], gone=[dict(d='2026-12-31', l='o')])), open(f'{o}/status.json', 'w')); publish.main(d, o2, o); s = json.load(open(f'{o2}/status.json'))['seen']
+            self.assertEqual([x['l'] for x in s['a0']], ['c', 'o']); self.assertEqual(s['gone'], [dict(d='2026-12-31', l='o')]); self.assertEqual(len(s['a5']), 1)
+            publish.main(d, o, 'nowhere'); self.assertEqual(len(json.load(open(f'{o}/status.json'))['seen']['a0']), 1)
 
 if __name__ == '__main__': unittest.main()
